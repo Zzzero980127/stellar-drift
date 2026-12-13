@@ -971,6 +971,21 @@ function closeAll() {
   store.save(S);
 }
 $('#mapBtn').addEventListener('click', openMap);
+
+// ── 全螢幕 ────────────────────────────────────
+{
+  const de = document.documentElement;
+  const req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (!req) document.body.classList.add('noFs');
+  const sync = () => document.body.classList.toggle('fsOn', !!(document.fullscreenElement || document.webkitFullscreenElement));
+  document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+  const go = async () => {
+    try { await req.call(de, { navigationUI: 'hide' }); } catch { toast('瀏覽器不允許全螢幕，可改用「加到主畫面」或隱藏網址列'); return; }
+    try { await screen.orientation?.lock?.('landscape'); } catch {}
+    setTimeout(resize, 300);
+  };
+  for (const b of document.querySelectorAll('.fs')) b.addEventListener('click', go);
+}
 $('#cargoBtn').addEventListener('click', openCargo);
 
 window.__sd = { get S() { return S; }, R, dock, openMap, openCargo, closeAll };

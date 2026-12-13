@@ -146,3 +146,40 @@ section{padding:14px 20px;overflow-y:auto;touch-action:pan-y}
   .goods th:nth-child(2),.goods td:nth-child(2){display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 全螢幕按鈕：已全螢幕或不支援時隱藏 */
+body.fsOn .fs,body.noFs .fs{display:none}
+
+/* 矮螢幕（手機橫放＋瀏覽器工具列）精簡介面 */
+@media (max-height:420px){
+  .bar{grid-template-columns:2.2em minmax(0,1fr) 2.6em;gap:5px;margin-bottom:2px;font-size:10px}
+  .bar b{font-size:10px}
+  .tr{height:5px}
+  #hud{width:min(200px,26vw);left:calc(8px + var(--sl));top:calc(6px + var(--st))}
+  #loc{font-size:10px;margin-top:0}
+  #tr{right:calc(8px + var(--sr));top:calc(6px + var(--st));gap:4px}
+  #tr .row{gap:4px}
+  #credits{font-size:15px}
+  .chip{min-height:28px;padding:3px 9px;font-size:11px}
+  body.touch #radar{top:auto;bottom:calc(6px + var(--sb));right:auto;left:50%;transform:translateX(-50%);width:64px;height:64px}
+  #toasts{width:min(380px,36vw);top:calc(6px + var(--st));gap:3px}
+  .toast{font-size:11px;padding:4px 10px}
+  #stick{width:96px;height:96px;left:calc(10px + var(--sl));bottom:calc(8px + var(--sb))}
+  #knob{width:40px;height:40px;margin:-20px}
+  #btns{right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));grid-template-columns:repeat(2,48px);grid-template-rows:48px 48px;gap:6px}
+  .tb{font-size:12px}
+  #bFire{width:56px;height:56px;margin:-4px 0 0 -4px}
+  #prompt{bottom:calc(8px + var(--sb));padding:5px 12px;font-size:12px}
+  #scan{bottom:calc(40px + var(--sb));font-size:11px;width:min(240px,36vw)}
+  #title{padding:10px 16px}
+  #title h1{font-size:32px;margin:2px 0 4px}
+  .kicker{font-size:11px}
+  .lead{font-size:12px;margin-bottom:8px}
+  .cta{min-height:38px;padding:8px 16px;font-size:14px}
+  .sheet header{padding:8px 12px 4px}
+  .sheet h2{font-size:17px}
+  section{padding:8px 12px}
+  nav#tabs button{padding:8px 10px;font-size:13px}
+  .goods td,.goods th{padding:4px}
+  .btn{min-height:30px;padding:4px 8px}
+}
