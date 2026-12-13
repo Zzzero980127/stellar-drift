@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>星海漂流者</title>
+<meta name="claude:search" content="星海漂流者（Stellar Drift）是一款可在電腦與手機瀏覽器遊玩的太空探索生存遊戲。玩家駕駛小型飛船在程序生成的無限宇宙中採礦、管理燃料與氧氣、掃描行星，並在各個太空站之間交易與升級船艦。畫面以深紫色星雲、手繪感行星與發光的引擎尾焰構成。類似開放世界太空沙盒與貿易模擬遊戲。">
+<meta name="theme-color" content="#0a0714">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="vig"></div>
+
+<div id="hud" class="ui">
+  <div id="bars">
+    <div class="bar" data-k="hull"><span>船體</span><div class="tr"><i></i></div><b>100</b></div>
+    <div class="bar" data-k="fuel"><span>燃料</span><div class="tr"><i></i></div><b>100</b></div>
+    <div class="bar" data-k="o2"><span>氧氣</span><div class="tr"><i></i></div><b>100</b></div>
+  </div>
+  <div id="loc"></div>
+</div>
+
+<div id="tr" class="ui">
+  <div id="credits">₡ 0</div>
+  <div class="row">
+    <button id="cargoBtn" class="chip">貨艙 0/20</button>
+    <button id="mapBtn" class="chip">星圖</button>
+  </div>
+</div>
+
+<canvas id="radar" class="ui"></canvas>
+<div id="toasts"></div>
+<div id="prompt" class="ui"></div>
+<div id="scan" class="ui"><span></span><div class="tr"><i></i></div></div>
+
+<div id="touch" class="ui">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bAct" class="tb act">停靠</button>
+    <button id="bBoost" class="tb">加速</button>
+    <button id="bFire" class="tb fire">採礦</button>
+  </div>
+</div>
+
+<div id="panel" class="modal" hidden>
+  <div class="sheet">
+    <header>
+      <div><h2 id="stName"></h2><p id="stSub"></p></div>
+      <button class="x" data-close>離站</button>
+    </header>
+    <nav id="tabs"></nav>
+    <section id="tabBody"></section>
+    <footer><span id="pCredits"></span><span id="pCargo"></span></footer>
+  </div>
+</div>
+
+<div id="cargoPanel" class="modal" hidden>
+  <div class="sheet small">
+    <header><div><h2>貨艙</h2><p id="cgSub"></p></div><button class="x" data-close>關閉</button></header>
+    <section id="cgBody"></section>
+  </div>
+</div>
+
+<div id="map" class="modal" hidden>
+  <canvas id="mapCv"></canvas>
+  <div id="mapUi">
+    <h2>星圖</h2>
+    <p id="mapInfo"></p>
+    <div class="row"><button class="chip" id="mzOut">－</button><button class="chip" id="mzIn">＋</button><button class="chip" data-close>關閉</button></div>
+  </div>
+</div>
+
+<div id="title">
+  <div class="tcard">
+    <p class="kicker">STELLAR DRIFT</p>
+    <h1>星海漂流者</h1>
+    <p class="lead">一艘小船、一點燃料、一整片沒有盡頭的星海。採礦、交易、探索未知星系，並活著回到港口。</p>
+    <div class="row" id="titleBtns">
+      <button id="btnContinue" class="cta" hidden>繼續航行</button>
+      <button id="btnNew" class="cta alt">新的旅程</button>
+    </div>
+    <div class="help">
+      <div><h3>電腦</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵 駕駛　<kbd>Shift</kbd> 加速　<kbd>空白</kbd> 採礦雷射　<kbd>E</kbd> 停靠／打撈　<kbd>M</kbd> 星圖　<kbd>C</kbd> 貨艙　<kbd>R</kbd> 冰晶製氧　<kbd>F</kbd> 燃料電池</p></div>
+      <div><h3>手機</h3><p>左下搖桿控制方向與推力，右下按鈕採礦、加速、停靠。建議橫向遊玩。</p></div>
+    </div>
+    <p id="loading">正在生成星雲…</p>
+  </div>
+</div>
+
+<div id="dead" class="modal" hidden>
+  <div class="sheet small center">
+    <h2 id="deadTitle">訊號中斷</h2>
+    <p id="deadText"></p>
+    <button id="btnRespawn" class="cta">重新啟航</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
