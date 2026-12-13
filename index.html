@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>星海漂流者</title>
-<meta name="claude:search" content="星海漂流者（Stellar Drift）是一款可在電腦與手機瀏覽器遊玩的太空探索生存遊戲。玩家駕駛小型飛船在程序生成的無限宇宙中採礦、管理燃料與氧氣、掃描行星，並在各個太空站之間交易與升級船艦。畫面以深紫色星雲、手繪感行星與發光的引擎尾焰構成。類似開放世界太空沙盒與貿易模擬遊戲。">
+<meta name="claude:search" content="星海漂流者（Stellar Drift）是一款可在電腦與手機瀏覽器遊玩的 3D 太空探索生存遊戲。玩家以第三人稱視角駕駛飛船在程序生成的無限宇宙中自由飛行、採礦、管理燃料與氧氣、掃描行星，並在太空站之間交易與升級船艦。畫面有即時 3D 行星、發光的恆星與星雲天空。類似開放世界太空沙盒與貿易模擬遊戲。">
 <meta name="theme-color" content="#0a0714">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three/build/three.module.min.js" } }</script>
 </head>
 <body>
+<canvas id="gl"></canvas>
 <canvas id="cv"></canvas>
 <div id="vig"></div>
 
@@ -42,6 +44,7 @@
   <div id="btns">
     <button id="bAct" class="tb act">停靠</button>
     <button id="bBoost" class="tb">加速</button>
+    <button id="bThrust" class="tb">推進</button>
     <button id="bFire" class="tb fire">採礦</button>
   </div>
 </div>
@@ -84,10 +87,10 @@
       <button id="btnNew" class="cta alt">新的旅程</button>
     </div>
     <div class="help">
-      <div><h3>電腦</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向鍵 駕駛　<kbd>Shift</kbd> 加速　<kbd>空白</kbd> 採礦雷射　<kbd>E</kbd> 停靠／打撈　<kbd>M</kbd> 星圖　<kbd>C</kbd> 貨艙　<kbd>R</kbd> 冰晶製氧　<kbd>F</kbd> 燃料電池</p></div>
-      <div><h3>手機</h3><p>左下搖桿控制方向與推力，右下按鈕採礦、加速、停靠。建議橫向遊玩。</p></div>
+      <div><h3>電腦</h3><p>移動滑鼠 控制機頭方向　<kbd>W</kbd> 推進　<kbd>S</kbd> 煞車　<kbd>A</kbd><kbd>D</kbd> 轉向　<kbd>Q</kbd><kbd>Z</kbd> 翻滾　<kbd>Shift</kbd> 加速　<kbd>空白</kbd>／左鍵 採礦雷射　<kbd>E</kbd> 停靠／打撈　<kbd>M</kbd> 星圖　<kbd>C</kbd> 貨艙　<kbd>R</kbd> 冰晶製氧　<kbd>F</kbd> 燃料電池　<kbd>V</kbd> 開關滑鼠轉向</p></div>
+      <div><h3>手機</h3><p>左下搖桿控制機頭方向，「推進」開關巡航，按住「採礦」發射雷射，「加速」短暫衝刺。建議橫向遊玩。</p></div>
     </div>
-    <p id="loading">正在生成星雲…</p>
+    <p id="loading">正在生成宇宙…</p>
   </div>
 </div>
 
