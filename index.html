@@ -29,6 +29,7 @@
   <div class="row">
     <button id="cargoBtn" class="chip">貨艙 0/20</button>
     <button id="mapBtn" class="chip">星圖</button>
+    <button id="ctlBtn" class="chip touchOnly">按鍵</button>
     <button id="fsBtn" class="chip fs" aria-label="全螢幕">全螢幕</button>
   </div>
 </div>
@@ -39,12 +40,21 @@
 <div id="scan" class="ui"><span></span><div class="tr"><i></i></div></div>
 
 <div id="touch" class="ui">
-  <div id="stick"><div id="knob"></div></div>
-  <div id="btns">
-    <button id="bAct" class="tb act">停靠</button>
-    <button id="bBoost" class="tb">加速</button>
-    <button id="bFire" class="tb fire">採礦</button>
-  </div>
+  <div id="stickZone"></div>
+  <div id="stick" class="ctl"><div id="knob"></div></div>
+  <button id="bAct" class="tb ctl act">停靠</button>
+  <button id="bBoost" class="tb ctl">加速</button>
+  <button id="bFire" class="tb ctl fire">採礦</button>
+</div>
+
+<div id="ctlEditor" hidden>
+  <h2>按鍵設定</h2>
+  <p>拖曳按鍵調整位置，點選後用滑桿調整大小。變更會自動存到目前的方案。</p>
+  <div class="row presets"><button class="chip" data-preset="0">方案一</button><button class="chip" data-preset="1">方案二</button><button class="chip" data-preset="2">方案三</button></div>
+  <label><span>大小：<b id="ctlSel">採礦</b></span><input id="ctlSize" type="range" min="10" max="70" step="1"></label>
+  <label><span>不透明度</span><input id="ctlOp" type="range" min="25" max="100" step="5"></label>
+  <label class="chk"><input id="ctlFloat" type="checkbox"> 浮動搖桿（左半邊點哪裡就出現在哪裡）</label>
+  <div class="row"><button class="chip" data-reset>重設此方案</button><button class="cta" data-done>完成</button></div>
 </div>
 
 <div id="panel" class="modal" hidden>
