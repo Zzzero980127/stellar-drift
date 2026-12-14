@@ -98,10 +98,10 @@ const atmoMat = (color) => new THREE.ShaderMaterial({
   vertexShader: `varying vec3 vN; varying vec3 vW;
     void main(){ vec4 wp = modelMatrix*vec4(position,1.); vW = wp.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*wp; }`,
   fragmentShader: `uniform vec3 color; uniform vec3 lightPos; varying vec3 vN; varying vec3 vW;
-    void main(){ vec3 V = normalize(cameraPosition - vW); float f = pow(1.0 - abs(dot(vN, V)), 2.6);
+    void main(){ vec3 V = normalize(cameraPosition - vW); float f = pow(clamp(-dot(vN, V) * 1.6, 0.0, 1.0), 2.2);
       float l = clamp(dot(vN, normalize(lightPos - vW)) * 0.9 + 0.35, 0.0, 1.0);
       gl_FragColor = vec4(color * f * l * 1.8, f * l); }`,
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide,
 });
 
 const pointsMat = (tex) => new THREE.ShaderMaterial({
@@ -201,7 +201,7 @@ function buildShip() {
     const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 12 });
     geo.rotateX(Math.PI / 2); geo.translate(0, depth / 2, 0); return geo;
   };
-  const hullMat = new THREE.MeshStandardMaterial({ color: '#efe9df', metalness: 0.35, roughness: 0.38 });
+  const hullMat = new THREE.MeshStandardMaterial({ color: '#d0c9bf', metalness: 0.3, roughness: 0.62 });
   const darkMat = new THREE.MeshStandardMaterial({ color: '#3a3f52', metalness: 0.5, roughness: 0.5 });
   const accMat = new THREE.MeshStandardMaterial({ color: '#ff7a59', metalness: 0.2, roughness: 0.5, emissive: '#ff7a59', emissiveIntensity: 0.15 });
   const hull = new THREE.Mesh(ex(hullShape, 7, 2.5), hullMat); grp.add(hull);
@@ -227,7 +227,7 @@ function buildShip() {
     core.geometry.translate(0, -0.5, 0); core.rotation.z = Math.PI / 2; core.position.copy(f.position);
     grp.add(f, core); flames.push(f, core);
   }
-  const light = new THREE.PointLight('#5ce1c6', 0, 420, 1.4); light.position.set(-30, 10, 0); grp.add(light);
+  const light = new THREE.PointLight('#5ce1c6', 0, 260, 1); light.position.set(-120, -30, 0); grp.add(light);
   grp.rotation.y = Math.PI / 2; // 機頭由 +X 轉向 -Z
   const outer = new THREE.Group(); outer.add(grp);
   outer.userData = { flames, light, hullMat };
@@ -297,7 +297,7 @@ function asteroidGeos() {
       const m = fbm3(n2, tmp.x * 3 + 2, tmp.y * 3 + 2, tmp.z * 3 + 2, 3);
       const vein = m > 0.62 ? 1 : 0;
       const b = 0.75 + m * 0.4;
-      cols[i * 3] = vein ? 2 : b; cols[i * 3 + 1] = vein ? 2 : b; cols[i * 3 + 2] = vein ? 2 : b;
+      cols[i * 3] = vein ? 1.35 : b; cols[i * 3 + 1] = vein ? 1.3 : b; cols[i * 3 + 2] = vein ? 1.25 : b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     out.push(geo);
@@ -323,13 +323,16 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
   const glowTex = glowTexture();
 
   // 天空
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 48, 24), new THREE.MeshBasicMaterial({ map: skyTexture(), side: THREE.BackSide, depthWrite: false }));
+  const skyTex = skyTexture();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 48, 24), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false }));
+  // 以天空作為環境反射，讓金屬表面映出星雲
+  try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(skyTex).texture; scene.environmentIntensity = 1.0; pm.dispose(); } catch {}
   sky.renderOrder = -10; scene.add(sky);
   const far = farStars(5000, 50000, 3); scene.add(far);
   const dust = dustLayer(1600, 2400, 9); scene.add(dust);
 
   // 燈光（固定數量，避免著色器重編）
-  scene.add(new THREE.AmbientLight('#3a2c5a', 0.9));
+  scene.add(new THREE.AmbientLight('#3a2c5a', 0.7));
   scene.add(new THREE.HemisphereLight('#8fb8ff', '#2a1030', 0.45));
   const fill = new THREE.DirectionalLight('#c8d8ff', 0.9); fill.position.set(-1, 1.5, -0.6); scene.add(fill);
   const sunLights = [0, 1].map(() => { const l = new THREE.PointLight('#fff', 0, 0, 0); scene.add(l); return l; });
@@ -394,9 +397,9 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
     const o = { grp, asts: new Map(), planets: [], stations: [], wrecks: new Map(), disposables: [] };
     if (sec.star) {
       const st = sec.star;
-      const sm = new THREE.MeshBasicMaterial({ map: sunTex, color: col(st.core).multiplyScalar(1.6) });
+      const sm = new THREE.MeshBasicMaterial({ map: sunTex, color: col(st.core).multiplyScalar(3) });
       const sun = new THREE.Mesh(new THREE.SphereGeometry(st.r, 48, 32), sm); wp(st, sun.position); grp.add(sun);
-      for (const [c, k, op] of [[st.glow, 9, 0.9], [st.core, 3.2, 0.8]]) {
+      for (const [c, k, op] of [[st.glow, 6, 0.6], [st.core, 2.8, 0.7]]) {
         const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, opacity: op }));
         h.scale.set(st.r * k, st.r * k, 1); h.position.copy(sun.position); grp.add(h); o.disposables.push(h.material);
       }
@@ -469,7 +472,7 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
   // 後製光暈
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.8, 0.55, 0.65);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.5, 0.82);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -498,7 +501,7 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
   }
 
   // 追尾鏡頭
-  const camOff = new V3(0, 26, 92), lookOff = new V3(0, 10, -60);
+  const camOff = new V3(0, 30, 112), lookOff = new V3(0, 12, -60);
   const camTarget = new V3(), lookTarget = new V3(), shipQ = new THREE.Quaternion(), shipPos = new V3();
   let camInit = false;
   function updateCamera(S, R, dt) {
@@ -521,18 +524,23 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
     pMat.uniforms.scale.value = (H * DPR) / (2 * Math.tan((camera.fov * Math.PI) / 360)) / 60;
   }
-  function titleCamera(t) {
-    // 標題畫面：環繞曙光星系緩慢運鏡
-    const a = t * 0.04;
-    camera.position.set(Math.cos(a) * 1500 + 2000, 420 + Math.sin(t * 0.1) * 120, Math.sin(a) * 1500 + 2000);
+  function titleCamera(t, secs) {
+    // 標題畫面：繞著第一顆行星緩慢運鏡，讓恆星在畫面一側
+    const sec = secs.find((s) => s.planets.length) || secs[0];
+    const p = sec.planets[0];
+    const c = p ? wp(p) : new V3(2000, 0, 2000), r = p ? p.r : 300;
+    const a = t * 0.03 + 2.2;
+    camera.position.set(c.x + Math.cos(a) * r * 3.4, c.y + r * 0.6 + Math.sin(t * 0.1) * r * 0.2, c.z + Math.sin(a) * r * 3.4);
     camera.up.set(0, 1, 0);
-    camera.lookAt(2000, 0, 2000);
-    camera.fov = 55; camera.updateProjectionMatrix();
+    // 看向行星偏右，讓左側留給標題文字
+    const look = c.clone().add(new V3(Math.cos(a + Math.PI / 2), 0, Math.sin(a + Math.PI / 2)).multiplyScalar(r * 1.1));
+    camera.lookAt(look);
+    camera.fov = 50; camera.updateProjectionMatrix();
   }
 
   const c3 = new THREE.Color();
   function frame({ S, R, secs, dt, t }) {
-    if (R.mode === 'title' && S._demo) titleCamera(t); else updateCamera(S, R, dt);
+    if (R.mode === 'title' && S._demo) titleCamera(t, secs); else updateCamera(S, R, dt);
     camera.updateMatrixWorld();
     sky.position.copy(camera.position); far.position.copy(camera.position);
     dust.material.uniforms.cam.value.copy(camera.position);
@@ -549,10 +557,10 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
     const suns = secs.filter((s) => s.star).map((s) => s.star).sort((a, b) => Math.hypot(a.x - cp.x, a.y - cp.z) - Math.hypot(b.x - cp.x, b.y - cp.z));
     sunLights.forEach((l, i) => {
       const st = suns[i];
-      if (st) { wp(st, l.position); l.color.set(st.core); l.intensity = 3.2 * Math.PI; l.decay = 0; }
+      if (st) { wp(st, l.position); l.color.set(st.core); l.intensity = 1.7; l.decay = 0; }
       else l.intensity = 0;
     });
-    fill.intensity = suns.length ? 0.35 : 0.9;
+    fill.intensity = suns.length ? 0.25 : 0.7;
 
     for (const sec of secs) {
       const o = sectors.get(sec.key);
@@ -583,7 +591,7 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
         m.visible = L > 0.5; m.scale.set(1, Math.max(L, 0.01), 1);
         if (i % 2 === 0) m.material.color.set(boost ? '#ff8a4a' : '#5ce1c6');
       });
-      ship.userData.light.intensity = f * (boost ? 900 : 500);
+      ship.userData.light.intensity = f * (boost ? 14 : 8);
       ship.userData.light.color.set(boost ? '#ff8a4a' : '#5ce1c6');
       ship.userData.hullMat.emissive.set(R.hit > 0 ? '#ff2a40' : '#000000');
       ship.userData.hullMat.emissiveIntensity = R.hit * 4;

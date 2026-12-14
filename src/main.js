@@ -60,7 +60,7 @@ function newState() {
 }
 // 把船放在太空站外側，機頭朝外
 function placeNear(sh, st) {
-  sh.x = st.x + 260; sh.y = st.y; sh.h = (st.h || 0) + 20; sh.vx = sh.vy = sh.vh = 0;
+  sh.x = st.x + 210; sh.y = st.y; sh.h = (st.h || 0) + 20; sh.vx = sh.vy = sh.vh = 0;
   const q = new Q().setFromAxisAngle(new V3(0, 1, 0), -Math.PI / 2); // 機頭朝 +X
   sh.q = q.toArray();
 }
