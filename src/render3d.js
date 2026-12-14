@@ -1,9 +1,9 @@
 // 2.5D 繪圖層：以 Three.js 即時 3D 渲染，遊戲邏輯仍在 XY 平面（3D 中的 XZ 平面）
 import * as THREE from 'three';
-import { EffectComposer } from '../lib/three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from '../lib/three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from '../lib/three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from '../lib/three/examples/jsm/postprocessing/OutputPass.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TAU, clamp, mulberry32, hex, makeNoise3, fbm3 } from './util.js';
 import { PLANET_TYPES, STATION_TYPES, GOODS } from './data.js';
 
