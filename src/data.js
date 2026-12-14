@@ -5,7 +5,7 @@ export const GOODS = {
   crystal:  { name: '星晶',     base: 46,  color: '#d48cff', desc: '深空小行星中的稀有晶體' },
   food:     { name: '合成食品', base: 20,  color: '#ffd36e', desc: '農業站的主要產品' },
   parts:    { name: '電子零件', base: 38,  color: '#7fffd0', desc: '工業站製造' },
-  medical:  { name: '醫療包',   base: 56,  color: '#ff8f8f', desc: '科研站製造' },
+  medical:  { name: '醫療包',   base: 56,  color: '#ff8f8f', desc: '緊急修補船體 +25（按 H），也是高價貿易品' },
   fuelcell: { name: '燃料電池', base: 28,  color: '#ffb057', desc: '緊急補充燃料（按 F）' },
   relic:    { name: '古代遺物', base: 240, color: '#ffe9a8', desc: '從殘骸中打撈的未知文物' },
 };

@@ -41,7 +41,8 @@ body.touch #hud{width:min(260px,28vw)}
 .chip:hover{box-shadow:inset 0 0 0 1px var(--teal)}
 
 #radar{right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));width:200px;height:200px}
-body.touch #radar{top:calc(100px + var(--st));bottom:auto;width:130px;height:130px}
+body.touch #radar{right:auto;bottom:auto}
+#radar{cursor:pointer;touch-action:none}
 
 #toasts{position:fixed;z-index:6;left:50%;top:calc(14px + var(--st));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(560px,40vw)}
 .toast{padding:8px 16px;border-radius:12px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:14px;text-align:center;animation:tin .25s ease-out}
@@ -106,6 +107,8 @@ section{padding:14px 20px;overflow-y:auto;touch-action:pan-y}
 #mapUi{position:absolute;left:calc(16px + var(--sl));top:calc(14px + var(--st));padding:14px 16px;border-radius:16px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--line);max-width:300px}
 #mapUi h2{margin:0;font:700 22px var(--fd)}
 #mapUi p{margin:4px 0 10px;color:var(--dim);font-size:13px}
+#mapUi .chip{min-width:44px;min-height:44px;font-size:16px}
+@media (max-height:420px){#mapUi{padding:8px 10px;max-width:46vw}#mapUi h2{font-size:16px}#mapUi p{display:none}#mapUi .chip{min-height:36px;min-width:40px;font-size:14px}}
 
 /* 標題畫面 */
 #title{position:fixed;inset:0;z-index:30;display:grid;align-items:end;padding:calc(24px + var(--st)) calc(24px + var(--sr)) calc(24px + var(--sb)) calc(24px + var(--sl));background:linear-gradient(90deg,rgba(10,7,20,.88),rgba(10,7,20,.35) 55%,rgba(10,7,20,0));overflow-y:auto}
@@ -153,7 +156,6 @@ body.fsOn .fs,body.noFs .fs{display:none}
   #tr .row{gap:4px}
   #credits{font-size:15px}
   .chip{min-height:28px;padding:3px 9px;font-size:11px}
-  body.touch #radar{top:auto;bottom:calc(6px + var(--sb));right:auto;left:50%;transform:translateX(-50%);width:64px;height:64px}
   #toasts{width:min(380px,36vw);top:calc(6px + var(--st));gap:3px}
   .toast{font-size:11px;padding:4px 10px}
   #prompt{bottom:calc(8px + var(--sb));padding:5px 12px;font-size:12px}
@@ -196,3 +198,7 @@ body.editing #stick{opacity:var(--ctl-op,.9)}
 @media (max-height:420px){#ctlEditor{width:min(380px,52vw);gap:5px;padding:8px 10px}#ctlEditor p{display:none}}
 #bThrust{box-shadow:inset 0 0 0 2px #ffb057;color:#ffe2c0}
 #bThrust.on{background:rgba(255,176,87,.35)}
+/* 觸控：提示與掃描條移到上方，讓下方留給按鍵 */
+body.touch #prompt{bottom:auto;top:calc(64px + var(--st))}
+body.touch #scan{bottom:auto;top:calc(108px + var(--st))}
+@media (max-height:420px){body.touch #prompt{top:calc(44px + var(--st))}body.touch #scan{top:calc(76px + var(--st))}}

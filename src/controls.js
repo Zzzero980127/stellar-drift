@@ -2,7 +2,7 @@
 const KEY = 'stellar-drift-controls';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-export function initControls({ touch, controls, holds, onEditChange }) {
+export function initControls({ touch, controls, holds, onEditChange, onLayout }) {
   // controls: { id: { el, label, def: { x, y, s } } }，x/y 為畫面比例，s 為相對短邊的大小
   const stick = document.querySelector('#stick'), knob = document.querySelector('#knob'), zone = document.querySelector('#stickZone');
   const all = { stick: { el: stick, label: '搖桿', def: { x: 0.15, y: 0.7, s: 0.42 } }, ...controls };
@@ -27,9 +27,10 @@ export function initControls({ touch, controls, holds, onEditChange }) {
       c.el.style.width = c.el.style.height = s + 'px';
       c.el.style.left = `calc(${p.x * 100}% - ${s / 2}px)`;
       c.el.style.top = `calc(${p.y * 100}% - ${s / 2}px)`;
-      if (k !== 'stick') c.el.style.fontSize = Math.max(11, Math.round(s * 0.2)) + 'px';
+      if (k !== 'stick' && c.el.tagName === 'BUTTON') c.el.style.fontSize = Math.max(11, Math.round(s * 0.2)) + 'px';
       c.el.classList.toggle('sel', editing && k === sel);
     }
+    onLayout?.();
     const ks = Math.round(L.stick.s * m * 0.42);
     knob.style.width = knob.style.height = ks + 'px'; knob.style.margin = -ks / 2 + 'px';
     stick.classList.toggle('floating', cfg.floating);
