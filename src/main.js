@@ -6,6 +6,7 @@ import { SECTOR, getSector, nearbySectors, sectorOf, danger } from './world.js';
 import { starTile } from './art.js';
 import { createRenderer3D } from './render3d.js';
 import { Sfx } from './audio.js';
+import { initControls } from './controls.js';
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion;
 const $ = (s) => document.querySelector(s);
@@ -203,31 +204,24 @@ if (!isTouch) {
   addEventListener('mouseup', () => (mouse.down = false));
 }
 
-// 觸控搖桿與按鈕
-{
-  const stick = $('#stick'), knob = $('#knob');
-  let pid = null;
-  const move = (e) => {
-    const r = stick.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const max = r.width / 2, m = Math.hypot(dx, dy);
-    if (m > max) { dx *= max / m; dy *= max / m; }
-    knob.style.transform = `translate(${dx}px,${dy}px)`;
-    touch.jx = dx / max; touch.jy = dy / max;
-  };
-  stick.addEventListener('pointerdown', (e) => { pid = e.pointerId; stick.setPointerCapture(pid); move(e); });
-  stick.addEventListener('pointermove', (e) => { if (e.pointerId === pid) move(e); });
-  const end = (e) => { if (e.pointerId !== pid) return; pid = null; touch.jx = touch.jy = 0; knob.style.transform = ''; };
-  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
-  const hold = (el, k) => {
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); touch[k] = true; el.classList.add('on'); });
-    const off = () => { touch[k] = false; el.classList.remove('on'); };
-    el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
-  };
-  hold($('#bFire'), 'fire'); hold($('#bBoost'), 'boost');
-  $('#bThrust').addEventListener('click', () => { touch.cruise = !touch.cruise; $('#bThrust').classList.toggle('on', touch.cruise); $('#bThrust').textContent = touch.cruise ? '巡航中' : '推進'; });
-  $('#bAct').addEventListener('click', () => act());
-}
+// 觸控操控（浮動搖桿與自訂按鍵）
+const CTL = initControls({
+  touch,
+  controls: {
+    fire: { el: $('#bFire'), label: '採礦', def: { x: 0.9, y: 0.78, s: 0.3 } },
+    boost: { el: $('#bBoost'), label: '加速', def: { x: 0.74, y: 0.84, s: 0.22 } },
+    act: { el: $('#bAct'), label: '停靠', def: { x: 0.9, y: 0.45, s: 0.22 } },
+    thrust: { el: $('#bThrust'), label: '推進', def: { x: 0.72, y: 0.55, s: 0.22 } },
+  },
+  holds: { fire: 'fire', boost: 'boost' },
+  onEditChange(on) {
+    if (on) { R.prevMode = R.mode; R.mode = 'edit'; Sfx.engine(0); Sfx.laser(false); $('#bAct').textContent = '停靠'; }
+    else R.mode = R.prevMode === 'title' ? 'title' : 'play';
+  },
+});
+$('#bAct').addEventListener('click', () => { if (!CTL.editing) act(); });
+$('#ctlBtn').addEventListener('click', () => CTL.open());
+$('#bThrust').addEventListener('click', () => { if (CTL.editing) return; touch.cruise = !touch.cruise; $('#bThrust').classList.toggle('on', touch.cruise); $('#bThrust').textContent = touch.cruise ? '巡航中' : '推進'; });
 
 // ── 互動 ──────────────────────────────────────
 function act() {
