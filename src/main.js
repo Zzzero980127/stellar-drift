@@ -10,7 +10,7 @@ const $ = (s) => document.querySelector(s);
 const cv = $('#cv'), g = cv.getContext('2d');
 const radar = $('#radar'), rg = radar.getContext('2d');
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-if (isTouch) document.body.classList.add('touch');
+if (isTouch) { document.body.classList.add('touch'); radar.classList.add('ctl'); }
 
 let W = 0, H = 0, DPR = 1;
 function resize() {
@@ -49,7 +49,7 @@ const R = {
   mode: 'title', cam: { x: 0, y: 0 }, zoom: 1, t: 0,
   parts: [], bullets: [], pickups: [], drones: new Map(),
   docked: null, nearSt: null, nearWreck: null, scan: null, laser: null, flame: 0, boosting: false,
-  lastSector: '', warnT: {}, saveT: 0, hit: 0, shake: 0,
+  lastSector: '', warnT: {}, radarRange: 3200, saveT: 0, hit: 0, shake: 0,
 };
 const keys = new Set();
 const touch = { jx: 0, jy: 0, fire: false, boost: false };
@@ -191,6 +191,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyC' || e.code === 'Tab') { e.preventDefault(); openCargo(); }
     if (e.code === 'KeyR') useItem('ice');
     if (e.code === 'KeyF') useItem('fuelcell');
+    if (e.code === 'KeyH') useItem('medical');
   } else if (R.mode === 'map' && e.code === 'KeyM') closeAll();
   else if (R.mode === 'cargo' && (e.code === 'KeyC' || e.code === 'Tab')) { e.preventDefault(); closeAll(); }
   if (e.code === 'Space') e.preventDefault();
@@ -204,8 +205,10 @@ const CTL = initControls({
   controls: {
     fire: { el: $('#bFire'), label: '採礦', def: { x: 0.9, y: 0.78, s: 0.3 } },
     boost: { el: $('#bBoost'), label: '加速', def: { x: 0.74, y: 0.84, s: 0.22 } },
-    act: { el: $('#bAct'), label: '停靠', def: { x: 0.9, y: 0.45, s: 0.22 } },
+    act: { el: $('#bAct'), label: '停靠', def: { x: 0.74, y: 0.55, s: 0.22 } },
+    ...(isTouch ? { radar: { el: radar, label: '雷達', def: { x: 0.92, y: 0.36, s: 0.34 } } } : {}),
   },
+  onLayout() { const rs = radar.clientWidth; if (rs && radar.width !== Math.round(rs * DPR)) { radar.width = radar.height = Math.round(rs * DPR); } },
   holds: { fire: 'fire', boost: 'boost' },
   onEditChange(on) {
     if (on) { R.prevMode = R.mode; R.mode = 'edit'; Sfx.engine(0); Sfx.laser(false); $('#bAct').textContent = '停靠'; }
@@ -214,6 +217,12 @@ const CTL = initControls({
 });
 $('#bAct').addEventListener('click', () => { if (!CTL.editing) act(); });
 $('#ctlBtn').addEventListener('click', () => CTL.open());
+// 點雷達切換偵測範圍
+radar.addEventListener('click', () => {
+  if (CTL.editing) return;
+  const r = [1600, 3200, 6400], i = (r.indexOf(R.radarRange) + 1) % r.length;
+  R.radarRange = r[i]; toast(`雷達範圍：${['近', '中', '遠'][i]}（${r[i] / 1000}k）`, '#5ce1c6');
+});
 
 // ── 互動 ──────────────────────────────────────
 function act() {
@@ -222,8 +231,11 @@ function act() {
   if (R.nearWreck) return salvage(R.nearWreck);
 }
 function useItem(k) {
-  if (!(S.cargo[k] > 0)) { toast(k === 'ice' ? '貨艙中沒有冰晶' : '貨艙中沒有燃料電池'); return; }
-  if (k === 'ice') {
+  if (!(S.cargo[k] > 0)) { toast(`貨艙中沒有${GOODS[k].name}`); return; }
+  if (k === 'medical') {
+    if (S.ship.hull >= stats.maxHull - 1) return toast('船體完好，不需要修補');
+    S.cargo.medical--; S.ship.hull = Math.min(stats.maxHull, S.ship.hull + 25); toast('使用醫療包修補船體：船體 +25', '#ff8f8f');
+  } else if (k === 'ice') {
     if (S.ship.o2 >= stats.maxO2 - 1) return toast('氧氣已滿');
     S.cargo.ice--; S.ship.o2 = Math.min(stats.maxO2, S.ship.o2 + 15); toast('電解 1 冰晶：氧氣 +15', '#5ce1c6');
   } else {
@@ -737,7 +749,8 @@ function offscreenArrows(secs, toS) {
 }
 
 function drawRadar(secs) {
-  const s = radar.width, c = s / 2, range_ = 3200, k = (c - 6) / range_;
+  if (R.radarRange > 3200) secs = nearbySectors(S.ship.x, S.ship.y, S.seed, 2);
+  const s = radar.width, c = s / 2, range_ = R.radarRange, k = (c - 6) / range_;
   rg.setTransform(1, 0, 0, 1, 0, 0);
   rg.clearRect(0, 0, s, s);
   rg.fillStyle = 'rgba(14,9,28,0.72)'; rg.beginPath(); rg.arc(c, c, c - 1, 0, TAU); rg.fill();
@@ -894,7 +907,7 @@ function openCargo() { R.mode = 'cargo'; renderCargo(); $('#cargoPanel').hidden 
 function renderCargo() {
   $('#cgSub').textContent = `${cargoUsed()} / ${stats.cargo} 單位`;
   const have = GOOD_KEYS.filter((k) => S.cargo[k] > 0);
-  $('#cgBody').innerHTML = have.length ? `<div class="list">${have.map((k) => `<div class="li"><div><b><span class="dot" style="background:${GOODS[k].color}"></span>${GOODS[k].name} ×${S.cargo[k]}</b><small>${GOODS[k].desc}</small></div><div class="acts">${k === 'ice' || k === 'fuelcell' ? `<button class="btn p" data-use="${k}">使用</button>` : ''}<button class="btn" data-drop="${k}">丟棄 1</button></div></div>`).join('')}</div>`
+  $('#cgBody').innerHTML = have.length ? `<div class="list">${have.map((k) => `<div class="li"><div><b><span class="dot" style="background:${GOODS[k].color}"></span>${GOODS[k].name} ×${S.cargo[k]}</b><small>${GOODS[k].desc}</small></div><div class="acts">${k === 'ice' || k === 'fuelcell' || k === 'medical' ? `<button class="btn p" data-use="${k}">使用</button>` : ''}<button class="btn" data-drop="${k}">丟棄 1</button></div></div>`).join('')}</div>`
     : '<p class="empty">貨艙是空的。對小行星使用採礦雷射來收集礦物。</p>';
 }
 $('#cargoPanel').addEventListener('click', (e) => {
@@ -938,22 +951,57 @@ function drawMap() {
       if (z > 0.012) { mg.fillStyle = '#efe9f7'; mg.fillText(st.name, x, y - 9); }
     }
     for (const wr of sec.wrecks) if (!S.salvaged[wr.id]) { const [x, y] = P(wr.x, wr.y); mg.strokeStyle = '#ffd36e'; mg.strokeRect(x - 3, y - 3, 6, 6); }
+    if (z > 0.04) {
+      for (const a of sec.asteroids) { if (S.mined[a.id]) continue; const [x, y] = P(a.x, a.y); mg.fillStyle = a.ore === 'crystal' ? '#d48cff' : a.ore === 'ice' ? '#9fc0da' : '#8a7466'; mg.beginPath(); mg.arc(x, y, Math.max(1.2, a.r * z * 0.8), 0, TAU); mg.fill(); }
+      mg.fillStyle = '#d8c8ff';
+      for (const p of sec.planets) if (S.disc[p.id]) { const [x, y] = P(p.x, p.y); mg.fillText(p.name, x, y - Math.max(2, p.r * z) - 6); }
+      for (const st of sec.stations) { const [x, y] = P(st.x, st.y); mg.fillStyle = STATION_TYPES[st.type].color; mg.fillText(STATION_TYPES[st.type].name, x, y + 18); }
+    }
     if (z > 0.012) { mg.fillStyle = 'rgba(255,255,255,0.35)'; mg.fillText(sec.name, x0 + sz / 2, y0 + sz - 6); }
   }
   const [px, py] = P(S.ship.x, S.ship.y);
   mg.save(); mg.translate(px, py); mg.rotate(S.ship.a); mg.fillStyle = '#fff';
   mg.beginPath(); mg.moveTo(9, 0); mg.lineTo(-6, -6); mg.lineTo(-3, 0); mg.lineTo(-6, 6); mg.fill(); mg.restore();
   mg.strokeStyle = 'rgba(255,255,255,0.4)'; mg.beginPath(); mg.arc(px, py, 14 + Math.sin(R.t * 4) * 2, 0, TAU); mg.stroke();
-  $('#mapInfo').textContent = `已探索 ${Object.keys(S.visited).length} 個星區，發現 ${Object.keys(S.disc).length} 個天體。拖曳移動，滾輪或按鈕縮放。`;
+  $('#mapInfo').textContent = `已探索 ${Object.keys(S.visited).length} 個星區，發現 ${Object.keys(S.disc).length} 個天體。拖曳移動，雙指或滾輪縮放，雙擊放大。`;
 }
 {
-  let drag = null;
-  mapCv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; mapCv.setPointerCapture(e.pointerId); });
-  mapCv.addEventListener('pointermove', (e) => { if (!drag) return; mapPan.x -= (e.clientX - drag.x) / mapZoom; mapPan.y -= (e.clientY - drag.y) / mapZoom; drag = { x: e.clientX, y: e.clientY }; });
-  mapCv.addEventListener('pointerup', () => (drag = null));
-  mapCv.addEventListener('wheel', (e) => { e.preventDefault(); mapZoom = clamp(mapZoom * (e.deltaY > 0 ? 0.85 : 1.18), 0.006, 0.14); }, { passive: false });
-  $('#mzIn').addEventListener('click', () => (mapZoom = clamp(mapZoom * 1.3, 0.006, 0.14)));
-  $('#mzOut').addEventListener('click', () => (mapZoom = clamp(mapZoom / 1.3, 0.006, 0.14)));
+  const ZMIN = 0.004, ZMAX = 0.5;
+  // 以螢幕上某一點為中心縮放
+  const zoomAt = (k, sx, sy) => {
+    const w = mapCv.clientWidth, h = mapCv.clientHeight;
+    const wx = mapPan.x + (sx - w / 2) / mapZoom, wy = mapPan.y + (sy - h / 2) / mapZoom;
+    mapZoom = clamp(mapZoom * k, ZMIN, ZMAX);
+    mapPan.x = wx - (sx - w / 2) / mapZoom; mapPan.y = wy - (sy - h / 2) / mapZoom;
+  };
+  const pts = new Map();
+  let pinch = null, lastTap = 0;
+  mapCv.addEventListener('pointerdown', (e) => {
+    mapCv.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+    else if (pts.size === 1) {
+      const now = performance.now();
+      if (now - lastTap < 300) zoomAt(2, e.clientX, e.clientY);
+      lastTap = now;
+    }
+  });
+  mapCv.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 1) { mapPan.x -= (e.clientX - p.x) / mapZoom; mapPan.y -= (e.clientY - p.y) / mapZoom; }
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2 && pinch) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 0) { zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; }
+    }
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  mapCv.addEventListener('pointerup', up); mapCv.addEventListener('pointercancel', up);
+  mapCv.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 0.85 : 1.18, e.clientX, e.clientY); }, { passive: false });
+  const mid = () => [mapCv.clientWidth / 2, mapCv.clientHeight / 2];
+  $('#mzIn').addEventListener('click', () => zoomAt(1.6, ...mid()));
+  $('#mzOut').addEventListener('click', () => zoomAt(1 / 1.6, ...mid()));
+  $('#mzMe').addEventListener('click', () => { mapPan = { x: S.ship.x, y: S.ship.y }; mapZoom = Math.max(mapZoom, 0.05); });
   $('#map').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeAll(); });
 }
 
