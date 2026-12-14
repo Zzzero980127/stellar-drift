@@ -75,7 +75,7 @@ const R = {
   lastSector: '', warnT: {}, radarRange: 3200, saveT: 0, hit: 0, shake: 0,
 };
 const keys = new Set();
-const touch = { jx: 0, jy: 0, fire: false, boost: false, cruise: false };
+const touch = { jx: 0, jy: 0, fire: false, boost: false, cruise: false, brake: false };
 const mouse = { x: 0, y: 0, on: false, down: false };
 
 // ── 向量工具 ──────────────────────────────────
@@ -213,10 +213,11 @@ const CTL = initControls({
     boost: { el: $('#bBoost'), label: '加速', def: { x: 0.74, y: 0.84, s: 0.22 } },
     act: { el: $('#bAct'), label: '停靠', def: { x: 0.74, y: 0.55, s: 0.22 } },
     thrust: { el: $('#bThrust'), label: '推進', def: { x: 0.58, y: 0.82, s: 0.22 } },
+    brake: { el: $('#bBrake'), label: '煞車', def: { x: 0.44, y: 0.84, s: 0.2 } },
     ...(isTouch ? { radar: { el: radar, label: '雷達', def: { x: 0.92, y: 0.36, s: 0.34 } } } : {}),
   },
   onLayout() { const rs = radar.clientWidth; if (rs && radar.width !== Math.round(rs * DPR)) { radar.width = radar.height = Math.round(rs * DPR); } },
-  holds: { fire: 'fire', boost: 'boost' },
+  holds: { fire: 'fire', boost: 'boost', brake: 'brake' },
   onEditChange(on) {
     if (on) { R.prevMode = R.mode; R.mode = 'edit'; Sfx.engine(0); Sfx.laser(false); $('#bAct').textContent = '停靠'; }
     else R.mode = R.prevMode === 'title' ? 'title' : 'play';
@@ -298,7 +299,8 @@ function update(dt) {
   if (keys.has('KeyQ')) roll += 1;
   if (keys.has('KeyZ')) roll -= 1;
   if (keys.has('KeyW')) thrust = 1;
-  const brake = keys.has('KeyS');
+  const brake = keys.has('KeyS') || keys.has('KeyX') || touch.brake;
+  if (touch.brake && touch.cruise) { touch.cruise = false; $('#bThrust').classList.remove('on'); $('#bThrust').textContent = '推進'; }
   if (!isTouch && mouse.on && !mouse.off) {
     const m = Math.hypot(mouse.x, mouse.y), dz = 0.07;
     if (m > dz) { const k = (m - dz) / (1 - dz) / m; yaw -= mouse.x * k; pitch -= mouse.y * k; }
@@ -321,6 +323,8 @@ function update(dt) {
   }
   q.normalize(); sh.q = q.toArray();
 
+  if (brake) thrust = 0;
+  R.braking = brake;
   R.boosting = (keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.boost) && thrust > 0 && sh.fuel > 0;
   if (sh.fuel <= 0) { thrust = 0; warnOnce('nofuel', '燃料耗盡！使用燃料電池（F）或等待漂流…', 10); }
   const f = new V3(0, 0, -1).applyQuaternion(q);
@@ -330,7 +334,12 @@ function update(dt) {
   // 飛行輔助：速度方向逐漸對齊機頭
   const sp0 = v.length();
   if (sp0 > 1) v.lerp(f.clone().multiplyScalar(sp0 * Math.sign(v.dot(f) || 1)), 1 - Math.exp(-dt * 1.6));
-  if (brake) { v.multiplyScalar(Math.max(0, 1 - 2.2 * dt)); sh.fuel = Math.max(0, sh.fuel - 0.4 * dt); }
+  if (brake) {
+    // 煞車：強力減速，低速時直接停住
+    v.multiplyScalar(Math.max(0, 1 - 3.5 * dt));
+    if (v.length() < 25) v.set(0, 0, 0);
+    sh.fuel = Math.max(0, sh.fuel - 0.4 * dt);
+  }
   v.multiplyScalar(1 - (thrust ? 0.15 : 0.45) * dt);
   const maxS = stats.maxSpeed * (R.boosting ? 1.6 : 1);
   if (v.length() > maxS) v.multiplyScalar(lerp(1, maxS / v.length(), Math.min(1, dt * 3)));
@@ -734,6 +743,7 @@ function drawRadar(secs) {
 }
 
 // ── HUD ───────────────────────────────────────
+const speedo = { root: $('#speedo'), b: $('#speedo b'), i: $('#speedo i'), em: $('#speedo em'), small: $('#speedo small') };
 const barEls = {};
 document.querySelectorAll('.bar').forEach((b) => (barEls[b.dataset.k] = { el: b, i: b.querySelector('i'), b: b.querySelector('b') }));
 let hudCache = '';
@@ -746,6 +756,16 @@ function updateHud(sp) {
     e.b.textContent = Math.max(0, Math.ceil(v));
     e.el.classList.toggle('low', v / m < 0.25);
   }
+  // 速度表
+  {
+    const max = stats.maxSpeed * 1.6, el = speedo;
+    el.b.textContent = Math.round(sp);
+    el.i.style.height = clamp(sp / max, 0, 1) * 100 + '%';
+    el.em.style.bottom = (stats.maxSpeed / max) * 100 + '%';
+    el.root.classList.toggle('boost', R.boosting);
+    el.root.classList.toggle('fast', sp > 300);
+    el.small.textContent = R.braking ? (sp < 1 ? '已停止' : '煞車中') : '';
+  }
   const sec = getSector(...sectorOf(sh.x, sh.y), S.seed);
   const h = `${S.credits}|${cargoUsed()}|${stats.cargo}|${sec.key}|${Math.round(sp)}|${Math.round(sh.h / 10)}`;
   if (h !== hudCache) {
@@ -757,9 +777,9 @@ function updateHud(sp) {
     $('#loc').append(s, ` · 速度 ${Math.round(sp)} · 高度 ${Math.round(sh.h)}`);
   }
   let pr = '', actLabel = '';
-  if (R.nearSt) { pr = R.nearSt.ok ? `按 <kbd>E</kbd> 停靠 ${R.nearSt.st.name}` : '減速以停靠（按 S 煞車）'; actLabel = R.nearSt.ok ? '停靠' : ''; }
+  if (R.nearSt) { pr = R.nearSt.ok ? `按 <kbd>E</kbd> 停靠 ${R.nearSt.st.name}` : '減速以停靠（按 S 或 X 煞車）'; actLabel = R.nearSt.ok ? '停靠' : ''; }
   else if (R.nearWreck) { pr = '按 <kbd>E</kbd> 打撈殘骸'; actLabel = '打撈'; }
-  if (isTouch) pr = pr.replace(/按 <kbd>E<\/kbd> /, '').replace('（按 S 煞車）', '（關閉巡航）');
+  if (isTouch) pr = pr.replace(/按 <kbd>E<\/kbd> /, '').replace('（按 S 或 X 煞車）', '（按住煞車鍵）');
   const pe = $('#prompt'); if (pe.innerHTML !== pr) pe.innerHTML = pr;
   const ba = $('#bAct'); ba.textContent = actLabel || '　'; ba.classList.toggle('off', !actLabel);
   const sc = $('#scan');

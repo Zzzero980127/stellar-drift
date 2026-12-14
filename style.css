@@ -202,3 +202,16 @@ body.editing #stick{opacity:var(--ctl-op,.9)}
 body.touch #prompt{bottom:auto;top:calc(64px + var(--st))}
 body.touch #scan{bottom:auto;top:calc(108px + var(--st))}
 @media (max-height:420px){body.touch #prompt{top:calc(44px + var(--st))}body.touch #scan{top:calc(76px + var(--st))}}
+
+/* 速度表 */
+#speedo{left:calc(14px + var(--sl));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;width:56px}
+#speedo b{font:700 22px/1 var(--fd);color:var(--ink);text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#speedo span{font-size:11px;color:var(--dim)}
+#speedo .sbar{position:relative;width:10px;height:150px;border-radius:6px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
+#speedo .sbar i{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:6px;background:linear-gradient(0deg,#5ce1c6,#9ff6e4);transition:height .1s}
+#speedo.boost .sbar i{background:linear-gradient(0deg,#ff7a59,#ffd36e)}
+#speedo.fast b{color:#ffb057}
+#speedo .sbar em{position:absolute;left:-3px;right:-3px;height:2px;background:rgba(255,255,255,.6)}
+#speedo small{font-size:11px;color:var(--coral);height:1.2em;white-space:nowrap}
+#bBrake{box-shadow:inset 0 0 0 2px #9fb8ff;color:#dfe8ff}
+@media (max-height:420px){#speedo{width:44px;gap:2px}#speedo b{font-size:16px}#speedo .sbar{height:90px;width:8px}#speedo span{font-size:9px}}
