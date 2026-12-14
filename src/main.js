@@ -75,7 +75,7 @@ const R = {
   lastSector: '', warnT: {}, radarRange: 3200, saveT: 0, hit: 0, shake: 0,
 };
 const keys = new Set();
-const touch = { jx: 0, jy: 0, fire: false, boost: false, cruise: false, brake: false };
+const touch = { jx: 0, jy: 0, fire: false, boost: false, brake: false, throttle: 0, lookYaw: 0, lookPitch: 0, looking: false };
 const mouse = { x: 0, y: 0, on: false, down: false };
 
 // ── 向量工具 ──────────────────────────────────
@@ -209,15 +209,15 @@ if (!isTouch) {
 const CTL = initControls({
   touch,
   controls: {
-    fire: { el: $('#bFire'), label: '採礦', def: { x: 0.9, y: 0.78, s: 0.3 } },
-    boost: { el: $('#bBoost'), label: '加速', def: { x: 0.74, y: 0.84, s: 0.22 } },
-    act: { el: $('#bAct'), label: '停靠', def: { x: 0.74, y: 0.55, s: 0.22 } },
-    thrust: { el: $('#bThrust'), label: '推進', def: { x: 0.58, y: 0.82, s: 0.22 } },
-    brake: { el: $('#bBrake'), label: '煞車', def: { x: 0.44, y: 0.84, s: 0.2 } },
-    ...(isTouch ? { radar: { el: radar, label: '雷達', def: { x: 0.92, y: 0.36, s: 0.34 } } } : {}),
+    fire: { el: $('#bFire'), label: '採礦', def: { x: 0.76, y: 0.8, s: 0.28 } },
+    act: { el: $('#bAct'), label: '停靠', def: { x: 0.76, y: 0.5, s: 0.22 } },
+    brake: { el: $('#bBrake'), label: '煞車', def: { x: 0.6, y: 0.84, s: 0.2 } },
+    throttle: { el: $('#throttle'), label: '推力拉桿', aspect: 0.42, def: { x: 0.93, y: 0.73, s: 0.5 } },
+    ...(isTouch ? { radar: { el: radar, label: '雷達', def: { x: 0.9, y: 0.31, s: 0.34 } } } : {}),
   },
   onLayout() { const rs = radar.clientWidth; if (rs && radar.width !== Math.round(rs * DPR)) { radar.width = radar.height = Math.round(rs * DPR); } },
-  holds: { fire: 'fire', boost: 'boost', brake: 'brake' },
+  holds: { fire: 'fire', brake: 'brake' },
+  version: 2,
   onEditChange(on) {
     if (on) { R.prevMode = R.mode; R.mode = 'edit'; Sfx.engine(0); Sfx.laser(false); $('#bAct').textContent = '停靠'; }
     else R.mode = R.prevMode === 'title' ? 'title' : 'play';
@@ -225,7 +225,40 @@ const CTL = initControls({
 });
 $('#bAct').addEventListener('click', () => { if (!CTL.editing) act(); });
 $('#ctlBtn').addEventListener('click', () => CTL.open());
-$('#bThrust').addEventListener('click', () => { if (CTL.editing) return; touch.cruise = !touch.cruise; $('#bThrust').classList.toggle('on', touch.cruise); $('#bThrust').textContent = touch.cruise ? '巡航中' : '推進'; });
+
+// 推力拉桿：放開後停在原位，中間有段落感
+const thr = $('#throttle');
+function setThrottle(v) {
+  v = clamp(v, 0, 1);
+  if (Math.abs(v - 0.5) < 0.05) v = 0.5;
+  if (v < 0.04) v = 0;
+  touch.throttle = v;
+  thr.querySelector('.hdl').style.top = 6 + (1 - v) * 88 + '%';
+  thr.querySelector('.trk i').style.height = v * 100 + '%';
+}
+setThrottle(0);
+{
+  let id = null;
+  const at = (e) => { const r = thr.getBoundingClientRect(); setThrottle(1 - (e.clientY - r.top - r.height * 0.06) / (r.height * 0.88)); };
+  thr.addEventListener('pointerdown', (e) => { if (CTL.editing) return; e.preventDefault(); id = e.pointerId; thr.setPointerCapture(id); at(e); });
+  thr.addEventListener('pointermove', (e) => { if (e.pointerId === id) at(e); });
+  const up = (e) => { if (e.pointerId === id) id = null; };
+  thr.addEventListener('pointerup', up); thr.addEventListener('pointercancel', up);
+}
+// 右半邊滑動：環顧四周，放開後鏡頭慢慢回到船後
+{
+  const z = $('#lookZone'); let id = null, lx = 0, ly = 0;
+  z.addEventListener('pointerdown', (e) => { if (CTL.editing || id !== null) return; id = e.pointerId; z.setPointerCapture(id); lx = e.clientX; ly = e.clientY; touch.looking = true; });
+  z.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const k = 3.2 / Math.min(innerWidth, innerHeight);
+    touch.lookYaw -= (e.clientX - lx) * k; touch.lookPitch = clamp(touch.lookPitch - (e.clientY - ly) * k, -1.3, 1.3);
+    if (touch.lookYaw > Math.PI) touch.lookYaw -= TAU; if (touch.lookYaw < -Math.PI) touch.lookYaw += TAU;
+    lx = e.clientX; ly = e.clientY;
+  });
+  const up = (e) => { if (e.pointerId === id) { id = null; touch.looking = false; } };
+  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+}
 
 // ── 互動 ──────────────────────────────────────
 function act() {
@@ -300,14 +333,15 @@ function update(dt) {
   if (keys.has('KeyZ')) roll -= 1;
   if (keys.has('KeyW')) thrust = 1;
   const brake = keys.has('KeyS') || keys.has('KeyX') || touch.brake;
-  if (touch.brake && touch.cruise) { touch.cruise = false; $('#bThrust').classList.remove('on'); $('#bThrust').textContent = '推進'; }
+  if (touch.brake && touch.throttle) setThrottle(0);
   if (!isTouch && mouse.on && !mouse.off) {
     const m = Math.hypot(mouse.x, mouse.y), dz = 0.07;
     if (m > dz) { const k = (m - dz) / (1 - dz) / m; yaw -= mouse.x * k; pitch -= mouse.y * k; }
   }
+  if (!touch.looking) { const d = Math.exp(-dt * 2.2); touch.lookYaw *= d; touch.lookPitch *= d; }
+  R.lookYaw = touch.lookYaw; R.lookPitch = touch.lookPitch;
   const jm = Math.hypot(touch.jx, touch.jy);
   if (jm > 0.12) { yaw -= touch.jx * 1.1; pitch -= touch.jy * 1.1; }
-  if (touch.cruise) thrust = 1;
   yaw = clamp(yaw, -1.2, 1.2); pitch = clamp(pitch, -1.2, 1.2);
   _q.setFromAxisAngle(AY, yaw * turn * dt); q.premultiply(_q); // 以世界上方為軸偏航，較直覺
   rotLocal(q, AX, pitch * turn * dt);
@@ -323,9 +357,20 @@ function update(dt) {
   }
   q.normalize(); sh.q = q.toArray();
 
+  // 推力拉桿 → 目標速度：0＝懸停、0.5＝一般最高速、1＝加速極速
+  let hold = false, leverBoost = false;
+  if (isTouch && !thrust) {
+    const tv = touch.throttle, ms = stats.maxSpeed;
+    const target = tv <= 0.5 ? ms * tv / 0.5 : ms * (1 + 0.6 * (tv - 0.5) / 0.5);
+    leverBoost = tv > 0.55;
+    const cur = Math.hypot(sh.vx, sh.vy, sh.vh);
+    if (cur < target - 8) thrust = 1;
+    else if (cur > target + 20) hold = true;
+  }
   if (brake) thrust = 0;
   R.braking = brake;
-  R.boosting = (keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.boost) && thrust > 0 && sh.fuel > 0;
+  R.hold = hold;
+  R.boosting = (keys.has('ShiftLeft') || keys.has('ShiftRight') || touch.boost || leverBoost) && thrust > 0 && sh.fuel > 0;
   if (sh.fuel <= 0) { thrust = 0; warnOnce('nofuel', '燃料耗盡！使用燃料電池（F）或等待漂流…', 10); }
   const f = new V3(0, 0, -1).applyQuaternion(q);
   const v = new V3(sh.vx, sh.vh, sh.vy);
@@ -340,6 +385,7 @@ function update(dt) {
     if (v.length() < 25) v.set(0, 0, 0);
     sh.fuel = Math.max(0, sh.fuel - 0.4 * dt);
   }
+  if (R.hold && !brake) { v.multiplyScalar(Math.max(0, 1 - (touch.throttle === 0 ? 2.2 : 1.4) * dt)); if (touch.throttle === 0 && v.length() < 20) v.set(0, 0, 0); }
   v.multiplyScalar(1 - (thrust ? 0.15 : 0.45) * dt);
   const maxS = stats.maxSpeed * (R.boosting ? 1.6 : 1);
   if (v.length() > maxS) v.multiplyScalar(lerp(1, maxS / v.length(), Math.min(1, dt * 3)));
@@ -703,43 +749,54 @@ function stationPointer(sp) {
   g.restore();
 }
 
-// 3D 雷達：以船為中心，前方朝上，垂直線表示高低差
+// 雷達：俯視圓盤，船在中心、機頭朝上；▲▼ 表示目標在上方或下方
 function drawRadar(secs) {
   if (R.radarRange > 3200) secs = nearbySectors(S.ship.x, S.ship.y, S.seed, 2);
-  const s = radar.width, c = s / 2, rng = R.radarRange, k = (c - 8) / rng, ey = 0.62;
+  const s = radar.width, c = s / 2, rng = R.radarRange, rad = c - 3 * DPR, k = rad / rng;
   rg.setTransform(1, 0, 0, 1, 0, 0);
   rg.clearRect(0, 0, s, s);
-  rg.save(); rg.translate(c, c); rg.scale(1, ey);
-  rg.fillStyle = 'rgba(14,9,28,0.72)'; rg.beginPath(); rg.arc(0, 0, c - 2, 0, TAU); rg.fill();
-  rg.strokeStyle = 'rgba(92,225,198,0.25)'; rg.lineWidth = DPR;
-  for (const fr of [1, 0.66, 0.33]) { rg.beginPath(); rg.arc(0, 0, (c - 3) * fr, 0, TAU); rg.stroke(); }
-  rg.beginPath(); rg.moveTo(-(c - 3), 0); rg.lineTo(c - 3, 0); rg.moveTo(0, -(c - 3)); rg.lineTo(0, c - 3); rg.stroke();
+  rg.save(); rg.translate(c, c);
+  rg.fillStyle = 'rgba(14,9,28,0.72)'; rg.beginPath(); rg.arc(0, 0, rad, 0, TAU); rg.fill();
+  // 視野扇形
+  rg.fillStyle = 'rgba(92,225,198,0.08)'; rg.beginPath(); rg.moveTo(0, 0); rg.arc(0, 0, rad, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); rg.fill();
+  rg.strokeStyle = 'rgba(92,225,198,0.22)'; rg.lineWidth = DPR;
+  for (const fr of [1, 0.5]) { rg.beginPath(); rg.arc(0, 0, rad * fr, 0, TAU); rg.stroke(); }
   rg.restore();
-  const qi = shipQ().invert(), sp = shipPos(), tmp = new V3();
-  const items = [];
-  const add = (o, size, col, sq) => {
-    tmp.set(o.x - sp.x, (o.h || 0) - sp.y, o.y - sp.z);
-    if (tmp.lengthSq() > rng * rng) return;
-    tmp.applyQuaternion(qi);
-    items.push({ x: tmp.x * k, z: tmp.z * k, y: tmp.y * k, size, col, sq });
+  // 機頭的水平方向
+  const f = new V3(0, 0, -1).applyQuaternion(shipQ());
+  let hx = f.x, hz = f.z; const hl = Math.hypot(hx, hz);
+  if (hl < 0.05) { hx = 0; hz = -1; } else { hx /= hl; hz /= hl; }
+  const sp = shipPos(), r2 = rng * rng;
+  rg.save(); rg.beginPath(); rg.arc(c, c, rad, 0, TAU); rg.clip();
+  const dot = (o, size, col, shape, faint) => {
+    const dx = o.x - sp.x, dz = o.y - sp.z, dh = (o.h || 0) - sp.y;
+    if (dx * dx + dz * dz > r2) return;
+    // 轉到機頭朝上的座標：right = (-hz, hx)
+    const px = (dx * -hz + dz * hx) * k, py = -(dx * hx + dz * hz) * k;
+    const x = c + px, y = c + py, r = size * DPR;
+    rg.globalAlpha = faint ? 0.45 : Math.abs(dh) > 600 ? 0.6 : 1;
+    rg.fillStyle = col;
+    if (shape === 'sq') rg.fillRect(x - r, y - r, r * 2, r * 2);
+    else { rg.beginPath(); rg.arc(x, y, r, 0, TAU); rg.fill(); }
+    if (!faint && Math.abs(dh) > 250) {
+      const u = dh > 0 ? -1 : 1, ty = y + u * (r + 2.5 * DPR), w = 3 * DPR;
+      rg.beginPath(); rg.moveTo(x, ty + u * w); rg.lineTo(x - w, ty); rg.lineTo(x + w, ty); rg.fill();
+    }
   };
   for (const sec of secs) {
-    if (sec.star) add(sec.star, 5, '#ffd27a');
-    for (const p of sec.planets) add(p, 3.5, S.disc[p.id] ? '#d8a8ff' : '#7a6f90');
-    for (const a of sec.asteroids) if (!S.mined[a.id]) add(a, 1.3, a.ore === 'crystal' ? '#d48cff' : 'rgba(200,190,180,.7)');
-    for (const w of sec.wrecks) if (!S.salvaged[w.id]) add(w, 3, '#ffd36e');
-    for (const st of sec.stations) add(st, 4, STATION_TYPES[st.type].color, true);
+    for (const a of sec.asteroids) if (!S.mined[a.id]) dot(a, 0.9, a.ore === 'crystal' ? '#d48cff' : '#b8afc6', 0, true);
   }
-  for (const dr of R.drones.values()) add(dr, 2.6, '#ff4a5e');
-  items.sort((a, b) => a.z - b.z);
-  for (const it of items) {
-    const bx = c + it.x, by = c + it.z * ey, ty = by - it.y * 0.8;
-    if (Math.abs(it.y) > 2) { rg.strokeStyle = it.col; rg.globalAlpha = 0.5; rg.lineWidth = DPR; rg.beginPath(); rg.moveTo(bx, by); rg.lineTo(bx, ty); rg.stroke(); rg.globalAlpha = 1; }
-    rg.fillStyle = it.col;
-    if (it.sq) rg.fillRect(bx - it.size * DPR, ty - it.size * DPR, it.size * 2 * DPR, it.size * 2 * DPR);
-    else { rg.beginPath(); rg.arc(bx, ty, it.size * DPR, 0, TAU); rg.fill(); }
+  for (const sec of secs) {
+    if (sec.star) dot(sec.star, 5, '#ffd27a');
+    for (const p of sec.planets) dot(p, 3.5, S.disc[p.id] ? '#d8a8ff' : '#7a6f90');
+    for (const w of sec.wrecks) if (!S.salvaged[w.id]) dot(w, 2.6, '#ffd36e');
+    for (const st of sec.stations) dot(st, 3.6, STATION_TYPES[st.type].color, 'sq');
   }
+  for (const dr of R.drones.values()) dot(dr, 2.6, '#ff4a5e');
+  rg.restore(); rg.globalAlpha = 1;
   rg.fillStyle = '#fff'; rg.beginPath(); rg.moveTo(c, c - 7 * DPR); rg.lineTo(c - 5 * DPR, c + 5 * DPR); rg.lineTo(c, c + 2 * DPR); rg.lineTo(c + 5 * DPR, c + 5 * DPR); rg.fill();
+  rg.fillStyle = 'rgba(239,233,247,.7)'; rg.font = `700 ${10 * DPR}px "Chakra Petch", sans-serif`; rg.textAlign = 'center';
+  rg.fillText(`${(rng / 1000).toFixed(1)}k`, c, s - 8 * DPR);
 }
 
 // ── HUD ───────────────────────────────────────
@@ -764,7 +821,7 @@ function updateHud(sp) {
     el.em.style.bottom = (stats.maxSpeed / max) * 100 + '%';
     el.root.classList.toggle('boost', R.boosting);
     el.root.classList.toggle('fast', sp > 300);
-    el.small.textContent = R.braking ? (sp < 1 ? '已停止' : '煞車中') : '';
+    el.small.textContent = R.braking ? (sp < 1 ? '已停止' : '煞車中') : isTouch ? (touch.throttle === 0 ? (sp < 1 ? '懸停' : '減速中') : touch.throttle > 0.55 ? '加速' : '巡航') : '';
   }
   const sec = getSector(...sectorOf(sh.x, sh.y), S.seed);
   const h = `${S.credits}|${cargoUsed()}|${stats.cargo}|${sec.key}|${Math.round(sp)}|${Math.round(sh.h / 10)}`;
@@ -779,7 +836,7 @@ function updateHud(sp) {
   let pr = '', actLabel = '';
   if (R.nearSt) { pr = R.nearSt.ok ? `按 <kbd>E</kbd> 停靠 ${R.nearSt.st.name}` : '減速以停靠（按 S 或 X 煞車）'; actLabel = R.nearSt.ok ? '停靠' : ''; }
   else if (R.nearWreck) { pr = '按 <kbd>E</kbd> 打撈殘骸'; actLabel = '打撈'; }
-  if (isTouch) pr = pr.replace(/按 <kbd>E<\/kbd> /, '').replace('（按 S 或 X 煞車）', '（按住煞車鍵）');
+  if (isTouch) pr = pr.replace(/按 <kbd>E<\/kbd> /, '').replace('（按 S 或 X 煞車）', '（拉桿拉到底或按煞車）');
   const pe = $('#prompt'); if (pe.innerHTML !== pr) pe.innerHTML = pr;
   const ba = $('#bAct'); ba.textContent = actLabel || '　'; ba.classList.toggle('off', !actLabel);
   const sc = $('#scan');
@@ -1003,7 +1060,7 @@ $('#mapBtn').addEventListener('click', openMap);
 }
 $('#cargoBtn').addEventListener('click', openCargo);
 
-window.__sd = { get S() { return S; }, R, dock, openMap, openCargo, closeAll, GL };
+window.__sd = { get S() { return S; }, R, touch, dock, openMap, openCargo, closeAll, GL };
 
 // ── 標題畫面 ──────────────────────────────────
 const saved = migrate(store.load());

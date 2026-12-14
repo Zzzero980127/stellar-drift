@@ -2,7 +2,7 @@
 const KEY = 'stellar-drift-controls';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-export function initControls({ touch, controls, holds, onEditChange, onLayout }) {
+export function initControls({ touch, controls, holds, onEditChange, onLayout, version = 1 }) {
   // controls: { id: { el, label, def: { x, y, s } } }，x/y 為畫面比例，s 為相對短邊的大小
   const stick = document.querySelector('#stick'), knob = document.querySelector('#knob'), zone = document.querySelector('#stickZone');
   const all = { stick: { el: stick, label: '搖桿', def: { x: 0.15, y: 0.7, s: 0.42 } }, ...controls };
@@ -11,6 +11,8 @@ export function initControls({ touch, controls, holds, onEditChange, onLayout })
   let cfg;
   try { cfg = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!cfg || !cfg.presets) cfg = { active: 0, floating: true, opacity: 0.9, presets: [defaults(), defaults(), defaults()] };
+  // 按鍵配置大改時重設方案（舊位置會跟新控制項重疊）
+  if ((cfg.v || 1) < version) { cfg.presets = [defaults(), defaults(), defaults()]; cfg.v = version; cfg.reset = true; }
   for (const p of cfg.presets) for (const k in all) p[k] ||= { ...all[k].def };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
   const layout = () => cfg.presets[cfg.active];
@@ -24,8 +26,9 @@ export function initControls({ touch, controls, holds, onEditChange, onLayout })
     for (const [k, c] of Object.entries(all)) {
       const p = L[k], s = Math.round(p.s * m);
       if (k === 'stick' && stickActive) continue;
-      c.el.style.width = c.el.style.height = s + 'px';
-      c.el.style.left = `calc(${p.x * 100}% - ${s / 2}px)`;
+      const w = Math.round(s * (c.aspect || 1));
+      c.el.style.width = w + 'px'; c.el.style.height = s + 'px';
+      c.el.style.left = `calc(${p.x * 100}% - ${w / 2}px)`;
       c.el.style.top = `calc(${p.y * 100}% - ${s / 2}px)`;
       if (k !== 'stick' && c.el.tagName === 'BUTTON') c.el.style.fontSize = Math.max(11, Math.round(s * 0.2)) + 'px';
       c.el.classList.toggle('sel', editing && k === sel);
@@ -129,5 +132,7 @@ export function initControls({ touch, controls, holds, onEditChange, onLayout })
   }
 
   place();
-  return { open, close, get editing() { return editing; } };
+  const wasReset = !!cfg.reset;
+  if (wasReset) { delete cfg.reset; save(); }
+  return { open, close, get editing() { return editing; }, wasReset };
 }

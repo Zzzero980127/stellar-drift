@@ -504,18 +504,24 @@ export function createRenderer3D(canvas, { lowPower = false } = {}) {
   const camOff = new V3(0, 30, 112), lookOff = new V3(0, 12, -60);
   const camTarget = new V3(), lookTarget = new V3(), shipQ = new THREE.Quaternion(), shipPos = new V3();
   let camInit = false;
+  const lookQ = new THREE.Quaternion(), lookE = new THREE.Euler();
   function updateCamera(S, R, dt) {
     const sh = S.ship;
     shipPos.set(sh.x, sh.h, sh.y); shipQ.fromArray(sh.q);
     const speed = Math.hypot(sh.vx, sh.vy, sh.vh);
-    const back = camOff.clone(); back.z += Math.min(speed, 900) * 0.03; back.applyQuaternion(shipQ);
+    // 環顧：以船為中心繞行（右半邊滑動）
+    const ly = R.lookYaw || 0, lp = R.lookPitch || 0, looking = Math.abs(ly) + Math.abs(lp) > 0.01;
+    const viewQ = shipQ.clone();
+    if (looking) viewQ.multiply(lookQ.setFromEuler(lookE.set(lp, ly, 0, 'YXZ')));
+    const back = camOff.clone(); back.z += Math.min(speed, 900) * 0.03; back.applyQuaternion(viewQ);
     camTarget.copy(shipPos).add(back);
     if (!camInit || R.mode === 'title') { camera.position.copy(camTarget); camInit = true; }
     const k = 1 - Math.exp(-dt * 7);
     camera.position.lerp(camTarget, k);
     // 保持在船後方（避免高速時鏡頭落後太多）
     const rel = camera.position.clone().sub(camTarget); if (rel.length() > 140) camera.position.copy(camTarget).add(rel.setLength(140));
-    lookTarget.copy(lookOff).applyQuaternion(shipQ).add(shipPos);
+    if (looking) camera.position.lerp(camTarget, 1 - Math.exp(-dt * 14));
+    lookTarget.copy(lookOff).applyQuaternion(viewQ).add(shipPos);
     const up = new V3(0, 1, 0).applyQuaternion(shipQ);
     camera.up.lerp(up, k).normalize();
     camera.lookAt(lookTarget);
